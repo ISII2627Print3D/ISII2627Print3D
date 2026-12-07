@@ -1,0 +1,169 @@
+@page "/reservas/seleccionar"
+@rendermode InteractiveServer
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using AppForSEII.Web.StateContainers
+
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+@inject NavigationManager Navigation
+@inject ReservaStateContainer Estado
+
+<PageTitle>Seleccionar impresoras</PageTitle>
+
+<h1>Seleccionar impresoras para reserva</h1>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label for="nombre" class="form-label">Nombre</label>
+        <input id="nombre" class="form-control" @bind="nombre" />
+    </div>
+
+    <div class="col-md-4">
+        <label for="tipo" class="form-label">Tipo</label>
+        <select id="tipo" class="form-select" @bind="tipo">
+            <option value="">Todos</option>
+            @foreach (var opcion in Enum.GetValues<TipoImpresora>())
+            {
+                <option value="@opcion">@opcion</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-md-4 d-flex align-items-end">
+        <button class="btn btn-primary"
+                @onclick="BuscarImpresoras"
+                disabled="@cargando">
+            Buscar
+        </button>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando impresoras...</p>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (impresoras.Count == 0)
+{
+    <div class="alert alert-info" role="status">
+        No se han encontrado impresoras con los filtros indicados..
+    </div>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Modelo</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th>Precio kilovatio/hora</th>
+                <th>Precio reserva</th>
+                <th>Selección</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var impresora in impresoras)
+            {
+                <tr>
+                    <td>@impresora.Nombre</td>
+                    <td>@impresora.Modelo</td>
+                    <td>@impresora.Tipo</td>
+                    <td>@impresora.Descripcion</td>
+                    <td>@impresora.PrecioKilovatioHora.ToString("0.####") €</td>
+                    <td>@impresora.PrecioReserva.ToString("0.00") €</td>
+                    <td>
+    <button class="btn btn-primary"
+            disabled="@Estado.ImpresorasSeleccionadas.Any(i => i.Id == impresora.Id)"
+            @onclick="() => Estado.AñadirImpresora(impresora)">
+        Añadir
+    </button>
+</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h2>Impresoras seleccionadas</h2>
+
+@if (Estado.ImpresorasSeleccionadas.Count == 0)
+{
+    <p>No has seleccionado ninguna impresora.</p>
+}
+else
+{
+    <ul class="list-group mb-3">
+        @foreach (var impresora in Estado.ImpresorasSeleccionadas)
+        {
+            <li class="list-group-item">
+                @impresora.Nombre
+                — @Estado.CalcularSubtotal(impresora.Id).ToString("0.00") €
+
+                <button class="btn btn-danger btn-sm ms-3"
+                        @onclick="() => Estado.QuitarImpresora(impresora.Id)">
+                    Quitar
+                </button>
+            </li>
+        }
+    </ul>
+}
+
+<p>
+    <strong>Total: @Estado.CalcularTotal().ToString("0.00") €</strong>
+</p>
+
+
+<button class="btn btn-success"
+        disabled="@(Estado.ImpresorasSeleccionadas.Count == 0)"
+        @onclick="ContinuarReserva">
+    Reservar
+</button>
+
+@code {
+    private ICollection<ImpresoraForReservaDTO> impresoras =
+        new List<ImpresoraForReservaDTO>();
+
+    private string nombre = string.Empty;
+    private TipoImpresora? tipo;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await BuscarImpresoras();
+    }
+
+    private async Task BuscarImpresoras()
+    {
+        cargando = true;
+        error = null;
+
+        try
+        {
+            impresoras = await Api.GetImpresorasForReservaAsync(nombre, tipo);
+        }
+        catch (ApiException)
+        {
+            error = "La API no ha podido obtener las impresoras.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "No se ha podido conectar con la API.";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void ContinuarReserva()
+{
+    Navigation.NavigateTo("/reservas/crear");
+}
+}
