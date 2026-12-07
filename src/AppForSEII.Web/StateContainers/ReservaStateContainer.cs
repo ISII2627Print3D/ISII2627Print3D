@@ -1,4 +1,5 @@
 using AppForSEII.Web.API;
+using AppForSEII.Web.Forms;
 
 namespace AppForSEII.Web.StateContainers;
 
@@ -9,7 +10,8 @@ public class ReservaStateContainer
     public List<ImpresoraForReservaDTO> ImpresorasSeleccionadas { get; private set; }
         = new();
 
-    
+    public ReservaForm DatosCliente { get; private set; } = new();
+
     public void AñadirImpresora(ImpresoraForReservaDTO impresora)
 {
     if (ImpresorasSeleccionadas.Any(i => i.Id == impresora.Id))
@@ -24,6 +26,7 @@ public class ReservaStateContainer
         Impresora3DId = impresora.Id,
         TiempoReserva = TiempoReserva.UnaHora
     });
+
 }
 
 public void QuitarImpresora(int impresoraId)
@@ -74,6 +77,15 @@ public decimal CalcularTotal()
 {
     return ImpresorasSeleccionadas
         .Sum(i => CalcularSubtotal(i.Id));
+}
+
+
+public void CambiarTiempo(int impresoraId, TiempoReserva tiempo)
+{
+    var linea = Reserva.LineasReserva
+        .Single(l => l.Impresora3DId == impresoraId);
+
+    linea.TiempoReserva = tiempo;
 }
 
 
