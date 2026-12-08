@@ -1,0 +1,120 @@
+@page "/reservas/detalle/{Id:int}"
+@rendermode InteractiveServer
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject IAppForSEIIAPIClient Api
+
+<PageTitle>Detalle de reserva</PageTitle>
+
+<h1>Detalle de reserva</h1>
+
+@if (cargando)
+{
+    <p>Cargando reserva...</p>
+}
+else if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (reserva != null)
+{
+    <dl class="row">
+        <dt class="col-sm-3">Identificador</dt>
+        <dd class="col-sm-9">@reserva.Id</dd>
+
+        <dt class="col-sm-3">Fecha</dt>
+        <dd class="col-sm-9">
+            @reserva.FechaReserva.ToString("dd/MM/yyyy HH:mm")
+        </dd>
+
+        <dt class="col-sm-3">Nombre</dt>
+        <dd class="col-sm-9">@reserva.NombreCliente</dd>
+
+        <dt class="col-sm-3">Apellidos</dt>
+        <dd class="col-sm-9">@reserva.ApellidosCliente</dd>
+
+        <dt class="col-sm-3">Dirección de facturación</dt>
+        <dd class="col-sm-9">@reserva.DireccionFacturacion</dd>
+
+        <dt class="col-sm-3">Método de pago</dt>
+        <dd class="col-sm-9">@reserva.MetodoPago</dd>
+    </dl>
+
+    <h2>Impresoras reservadas</h2>
+
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Modelo</th>
+                    <th>Tipo</th>
+                    <th>Descripción</th>
+                    <th>Tiempo</th>
+                    <th>Precio kilovatio/hora</th>
+                    <th>Precio reserva</th>
+                    <th>Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in reserva.LineasReserva)
+                {
+                    <tr>
+                        <td>@linea.Nombre</td>
+                        <td>@linea.Modelo</td>
+                        <td>@linea.Tipo</td>
+                        <td>@linea.Descripcion</td>
+                        <td>@linea.TiempoReserva</td>
+                        <td>@linea.PrecioKilovatioHora.ToString("0.####") €</td>
+                        <td>@linea.PrecioReserva.ToString("0.00") €</td>
+                        <td>@linea.PrecioSubtotal.ToString("0.00") €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p>
+        <strong>Total: @reserva.PrecioTotal.ToString("0.00") €</strong>
+    </p>
+}
+
+<a class="btn btn-primary" href="/reservas/seleccionar">
+    Volver a selección
+</a>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private ReservaDetailDTO? reserva;
+    private bool cargando = true;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cargando = true;
+        error = null;
+        reserva = null;
+
+        try
+        {
+            reserva = await Api.GetReservaAsync(Id);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.StatusCode == 404
+                ? "No existe una reserva con ese identificador."
+                : "No se ha podido consultar la reserva.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "No se ha podido conectar con la API.";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}

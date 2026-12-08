@@ -88,5 +88,13 @@ public void CambiarTiempo(int impresoraId, TiempoReserva tiempo)
     linea.TiempoReserva = tiempo;
 }
 
+public void LimpiarReserva()
+{
+    Reserva = new();
+    DatosCliente = new();
+    ImpresorasSeleccionadas.Clear();
+}
+
+
 
 }
