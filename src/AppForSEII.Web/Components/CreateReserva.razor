@@ -6,10 +6,25 @@
 @attribute [Authorize]
 @inject ReservaStateContainer Estado
 @inject NavigationManager Navigation
+@inject IAppForSEIIAPIClient Api
+@inject AuthenticationStateProvider Autenticacion
 
 <PageTitle>Crear reserva</PageTitle>
 
 <h1>Crear reserva</h1>
+
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (reservaCreada != null)
+{
+    <div class="alert alert-success" role="status">
+        Reserva creada correctamente. Identificador: @reservaCreada.Id
+    </div>
+}
 
 @if (Estado.ImpresorasSeleccionadas.Count == 0)
 {
@@ -70,8 +85,15 @@ else
 
     <h2>Datos de la reserva</h2>
 
-<EditForm Model="@Estado.DatosCliente" FormName="crearReserva">
-    <DataAnnotationsValidator />
+
+
+
+<EditForm Model="@Estado.DatosCliente"
+          FormName="crearReserva"
+          OnValidSubmit="CrearReserva">
+
+        <DataAnnotationsValidator />
+        
 
     <div class="mb-3">
         <label for="nombreCliente" class="form-label">Nombre</label>
@@ -113,6 +135,13 @@ else
         </InputSelect>
         <ValidationMessage For="@(() => Estado.DatosCliente.MetodoPago)" />
     </div>
+
+
+    <button type="submit"
+        class="btn btn-success"
+        disabled="@(enviando || reservaCreada != null)">
+    @(enviando ? "Creando reserva..." : "Confirmar reserva")
+</button>
 </EditForm>
 }
 
@@ -133,4 +162,95 @@ else
     {
         Navigation.NavigateTo("/reservas/seleccionar");
     }
+
+
+    private bool enviando;
+private string? error;
+private ReservaDetailDTO? reservaCreada;
+
+private async Task CrearReserva()
+{
+    if (enviando || reservaCreada != null)
+        return;
+
+    error = null;
+
+    if (Estado.Reserva.LineasReserva.Count == 0)
+    {
+        error = "Debes seleccionar alguna impresora.";
+        return;
+    }
+
+    if (!Estado.DatosCliente.MetodoPago.HasValue)
+    {
+        error = "Selecciona un método de pago.";
+        return;
+    }
+
+    enviando = true;
+
+    try
+    {
+        var sesion = await Autenticacion.GetAuthenticationStateAsync();
+        var correo = sesion.User.Identity?.Name;
+
+        if (sesion.User.Identity?.IsAuthenticated != true ||
+            string.IsNullOrWhiteSpace(correo))
+        {
+            error = "Debes iniciar sesión para crear una reserva.";
+            return;
+        }
+
+        var usuarios = await Api.IndexAsync();
+
+        var cliente = usuarios.FirstOrDefault(u =>
+            string.Equals(u.UserName, correo,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (cliente == null)
+        {
+            error = "Tu cuenta no tiene un cliente registrado en la API.";
+            return;
+        }
+
+        var reserva = new ReservaCreateDTO
+        {
+            ClienteId = cliente.Id,
+            NombreCliente = Estado.DatosCliente.NombreCliente,
+            ApellidosCliente = Estado.DatosCliente.ApellidosCliente,
+            DireccionFacturacion = Estado.DatosCliente.DireccionFacturacion,
+            MetodoPago = Estado.DatosCliente.MetodoPago.Value,
+            LineasReserva = Estado.Reserva.LineasReserva
+                .Select(l => new LineaReservaCreateDTO
+                {
+                    Impresora3DId = l.Impresora3DId,
+                    TiempoReserva = l.TiempoReserva
+                })
+                .ToList()
+        };
+
+        reservaCreada = await Api.CreateReservaAsync(reserva);
+    }
+    catch (ApiException ex)
+    {
+        if (ex.StatusCode == 400 &&
+            ex.Response.Contains("Alguna de las impresoras seleccionadas ya no existe."))
+        {
+            error = "Alguna impresora seleccionada ya no está disponible. "
+                + "Pulsa Modificar selección para revisar las impresoras.";
+        }
+        else
+        {
+            error = "No se ha podido crear la reserva. Revisa los datos e inténtalo de nuevo.";
+        }
+    }
+    catch (HttpRequestException)
+    {
+        error = "No se ha podido conectar con la API.";
+    }
+    finally
+    {
+        enviando = false;
+    }
+}
 }
