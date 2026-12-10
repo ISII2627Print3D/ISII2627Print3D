@@ -13,6 +13,11 @@
 
 <h1>Seleccionar impresoras para reserva</h1>
 
+@if (!string.IsNullOrEmpty(aviso))
+{
+    <div class="alert alert-warning" role="alert">@aviso</div>
+}
+
 <div class="row mb-3">
     <div class="col-md-4">
         <label for="nombre" class="form-label">Nombre</label>
@@ -50,7 +55,9 @@ else if (!string.IsNullOrEmpty(error))
 else if (impresoras.Count == 0)
 {
     <div class="alert alert-info" role="status">
-        No se han encontrado impresoras con los filtros indicados..
+        @(filtrosAplicados
+            ? "No se han encontrado impresoras con los filtros indicados."
+            : "No hay impresoras disponibles.")
     </div>
 }
 else
@@ -133,15 +140,39 @@ else
     private TipoImpresora? tipo;
     private bool cargando = true;
     private string? error;
+    private bool filtrosAplicados;
 
-    protected override async Task OnInitializedAsync()
+    private string? aviso;
+
+    protected override async Task OnInitializedAsync(){
+    aviso = Estado.AvisoSeleccion;
+    Estado.AvisoSeleccion = null;
+
+    await BuscarImpresoras();
+
+    if (error == null)
     {
-        await BuscarImpresoras();
+        var eliminadas = Estado.ImpresorasSeleccionadas
+            .Where(i => !impresoras.Any(p => p.Id == i.Id))
+            .ToList();
+
+        foreach (var impresora in eliminadas)
+        {
+            Estado.QuitarImpresora(impresora.Id);
+        }
+
+        if (eliminadas.Count > 0)
+        {
+            aviso = "Alguna impresora seleccionada ya no está disponible. "
+                + "Revisa la selección.";
+        }
     }
+}
 
     private async Task BuscarImpresoras()
     {
         cargando = true;
+        filtrosAplicados = !string.IsNullOrWhiteSpace(nombre) || tipo.HasValue;
         error = null;
 
         try
