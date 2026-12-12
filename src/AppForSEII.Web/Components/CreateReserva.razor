@@ -1,0 +1,256 @@
+@page "/reservas/crear"
+@rendermode InteractiveServer
+@using AppForSEII.Web.API
+@using AppForSEII.Web.StateContainers
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject ReservaStateContainer Estado
+@inject NavigationManager Navigation
+@inject IAppForSEIIAPIClient Api
+@inject AuthenticationStateProvider Autenticacion
+
+<PageTitle>Crear reserva</PageTitle>
+
+<h1>Crear reserva</h1>
+
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (reservaCreada != null)
+{
+    <div class="alert alert-success" role="status">
+        Reserva creada correctamente. Identificador: @reservaCreada.Id
+    </div>
+}
+
+@if (Estado.ImpresorasSeleccionadas.Count == 0)
+{
+    <div class="alert alert-info">
+        Debes seleccionar alguna impresora para crear una reserva.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Modelo</th>
+                    <th>Tipo</th>
+                    <th>Descripción</th>
+                    <th>Precio kilovatio/hora</th>
+                    <th>Precio reserva</th>
+                    <th>Tiempo</th>
+                    <th>Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var impresora in Estado.ImpresorasSeleccionadas)
+                {
+                    var linea = Estado.Reserva.LineasReserva
+                        .Single(l => l.Impresora3DId == impresora.Id);
+
+                    <tr>
+                        <td>@impresora.Nombre</td>
+                        <td>@impresora.Modelo</td>
+                        <td>@impresora.Tipo</td>
+                        <td>@impresora.Descripcion</td>
+                        <td>@impresora.PrecioKilovatioHora.ToString("0.####") €</td>
+                        <td>@impresora.PrecioReserva.ToString("0.00") €</td>
+                        <td>
+                            <select class="form-select"
+                                    aria-label="@($"Tiempo de reserva de {impresora.Nombre}")"
+                                    value="@linea.TiempoReserva"
+                                    @onchange="e => CambiarTiempo(impresora.Id, e)">
+                                @foreach (var tiempo in Enum.GetValues<TiempoReserva>())
+                                {
+                                    <option value="@tiempo">@tiempo</option>
+                                }
+                            </select>
+                        </td>
+                        <td>@Estado.CalcularSubtotal(impresora.Id).ToString("0.00") €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p>
+        <strong>Total: @Estado.CalcularTotal().ToString("0.00") €</strong>
+    </p>
+
+    <h2>Datos de la reserva</h2>
+
+
+
+
+<EditForm Model="@Estado.DatosCliente"
+          FormName="crearReserva"
+          OnValidSubmit="CrearReserva">
+
+        <DataAnnotationsValidator />
+        
+
+    <div class="mb-3">
+        <label for="nombreCliente" class="form-label">Nombre</label>
+        <InputText id="nombreCliente"
+                   class="form-control"
+                   @bind-Value="Estado.DatosCliente.NombreCliente" />
+        <ValidationMessage For="@(() => Estado.DatosCliente.NombreCliente)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="apellidosCliente" class="form-label">Apellidos</label>
+        <InputText id="apellidosCliente"
+                   class="form-control"
+                   @bind-Value="Estado.DatosCliente.ApellidosCliente" />
+        <ValidationMessage For="@(() => Estado.DatosCliente.ApellidosCliente)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="direccionFacturacion" class="form-label">
+            Dirección de facturación
+        </label>
+        <InputText id="direccionFacturacion"
+                   class="form-control"
+                   @bind-Value="Estado.DatosCliente.DireccionFacturacion" />
+        <ValidationMessage For="@(() => Estado.DatosCliente.DireccionFacturacion)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="metodoPago" class="form-label">Método de pago</label>
+        <InputSelect id="metodoPago"
+                     class="form-select"
+                     TValue="MetodoPago?"
+                     @bind-Value="Estado.DatosCliente.MetodoPago">
+            <option value="">Selecciona un método de pago</option>
+            @foreach (var metodo in Enum.GetValues<MetodoPago>())
+            {
+                <option value="@metodo">@metodo</option>
+            }
+        </InputSelect>
+        <ValidationMessage For="@(() => Estado.DatosCliente.MetodoPago)" />
+    </div>
+
+
+    <button type="submit"
+        class="btn btn-success"
+        disabled="@(enviando || reservaCreada != null)">
+    @(enviando ? "Creando reserva..." : "Confirmar reserva")
+</button>
+</EditForm>
+}
+
+<button class="btn btn-secondary" @onclick="VolverSeleccion">
+    Modificar selección
+</button>
+
+@code {
+    private void CambiarTiempo(int impresoraId, ChangeEventArgs e)
+    {
+        if (Enum.TryParse<TiempoReserva>(e.Value?.ToString(), out var tiempo))
+        {
+            Estado.CambiarTiempo(impresoraId, tiempo);
+        }
+    }
+
+    private void VolverSeleccion()
+    {
+        Navigation.NavigateTo("/reservas/seleccionar");
+    }
+
+
+    private bool enviando;
+private string? error;
+private ReservaDetailDTO? reservaCreada;
+
+private async Task CrearReserva()
+{
+    if (enviando || reservaCreada != null)
+        return;
+
+    error = null;
+
+    if (Estado.Reserva.LineasReserva.Count == 0)
+    {
+        error = "Debes seleccionar alguna impresora.";
+        return;
+    }
+
+    if (!Estado.DatosCliente.MetodoPago.HasValue)
+    {
+        error = "Selecciona un método de pago.";
+        return;
+    }
+
+    enviando = true;
+
+    try
+    {
+        var sesion = await Autenticacion.GetAuthenticationStateAsync();
+        var correo = sesion.User.Identity?.Name;
+
+        if (sesion.User.Identity?.IsAuthenticated != true ||
+            string.IsNullOrWhiteSpace(correo))
+        {
+            error = "Debes iniciar sesión para crear una reserva.";
+            return;
+        }
+
+        var usuarios = await Api.IndexAsync();
+
+        var cliente = usuarios.FirstOrDefault(u =>
+            string.Equals(u.UserName, correo,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (cliente == null)
+        {
+            error = "Tu cuenta no tiene un cliente registrado en la API.";
+            return;
+        }
+
+        var reserva = new ReservaCreateDTO
+        {
+            ClienteId = cliente.Id,
+            NombreCliente = Estado.DatosCliente.NombreCliente,
+            ApellidosCliente = Estado.DatosCliente.ApellidosCliente,
+            DireccionFacturacion = Estado.DatosCliente.DireccionFacturacion,
+            MetodoPago = Estado.DatosCliente.MetodoPago.Value,
+            LineasReserva = Estado.Reserva.LineasReserva
+                .Select(l => new LineaReservaCreateDTO
+                {
+                    Impresora3DId = l.Impresora3DId,
+                    TiempoReserva = l.TiempoReserva
+                })
+                .ToList()
+        };
+
+        reservaCreada = await Api.CreateReservaAsync(reserva);
+    }
+    catch (ApiException ex)
+    {
+        if (ex.StatusCode == 400 &&
+            ex.Response.Contains("Alguna de las impresoras seleccionadas ya no existe."))
+        {
+            error = "Alguna impresora seleccionada ya no está disponible. "
+                + "Pulsa Modificar selección para revisar las impresoras.";
+        }
+        else
+        {
+            error = "No se ha podido crear la reserva. Revisa los datos e inténtalo de nuevo.";
+        }
+    }
+    catch (HttpRequestException)
+    {
+        error = "No se ha podido conectar con la API.";
+    }
+    finally
+    {
+        enviando = false;
+    }
+}
+}
