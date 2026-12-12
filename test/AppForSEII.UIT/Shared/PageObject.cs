@@ -165,7 +165,7 @@ namespace AppForSEII.UIT.Shared
                 try
                 {
                     var el = _driver.FindElement(IdElement);
-                    return (el.Displayed && el.Text!=expectedText)? el : null;
+                    return (el.Displayed && el.Text == expectedText)? el : null;
                 }
                 catch (NoSuchElementException)
                 {
