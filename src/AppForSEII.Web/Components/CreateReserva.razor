@@ -93,7 +93,7 @@ else
           OnValidSubmit="CrearReserva">
 
         <DataAnnotationsValidator />
-        
+
 
     <div class="mb-3">
         <label for="nombreCliente" class="form-label">Nombre</label>
@@ -230,6 +230,10 @@ private async Task CrearReserva()
         };
 
         reservaCreada = await Api.CreateReservaAsync(reserva);
+
+        Estado.LimpiarReserva();
+
+        Navigation.NavigateTo($"/reservas/detalle/{reservaCreada.Id}");
     }
     catch (ApiException ex)
     {
