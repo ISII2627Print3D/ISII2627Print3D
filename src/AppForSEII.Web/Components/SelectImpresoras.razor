@@ -36,7 +36,7 @@
     </div>
 
     <div class="col-md-4 d-flex align-items-end">
-        <button class="btn btn-primary"
+        <button id="buscarImpresoras" class="btn btn-primary"
                 @onclick="BuscarImpresoras"
                 disabled="@cargando">
             Buscar
@@ -44,6 +44,10 @@
     </div>
 </div>
 
+<div id="resultadosImpresoras"
+     data-busqueda="@versionBusqueda"
+     data-cargando="@cargando.ToString().ToLowerInvariant()"
+     data-interactivo="@interactivo.ToString().ToLowerInvariant()">
 @if (cargando)
 {
     <p>Cargando impresoras...</p>
@@ -62,7 +66,7 @@ else if (impresoras.Count == 0)
 }
 else
 {
-    <table class="table">
+    <table id="tablaImpresoras" class="table">
         <thead>
             <tr>
                 <th>Nombre</th>
@@ -96,6 +100,8 @@ else
         </tbody>
     </table>
 }
+
+</div>
 
 <h2>Impresoras seleccionadas</h2>
 
@@ -143,6 +149,17 @@ else
     private bool filtrosAplicados;
 
     private string? aviso;
+    private int versionBusqueda;
+    private bool interactivo;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            interactivo = true;
+            StateHasChanged();
+        }
+    }
 
     protected override async Task OnInitializedAsync(){
     aviso = Estado.AvisoSeleccion;
@@ -190,6 +207,7 @@ else
         finally
         {
             cargando = false;
+            versionBusqueda++;
         }
     }
 

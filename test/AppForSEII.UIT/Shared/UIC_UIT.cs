@@ -17,6 +17,7 @@ namespace AppForSEII.UIT.Shared
 
         //establish which browser you would like to use
         private string _browser = "Chrome";
+        private readonly string? _direccionWeb;
         //private string _browser = "Firefox";
         //private string _browser = "Edge";
 
@@ -27,11 +28,13 @@ namespace AppForSEII.UIT.Shared
         public string _URI {
             get {
                 //set url of your web page 
-                return "https://localhost:7081/";
+                return _direccionWeb ?? "https://localhost:7229/";
             }
         }
 
-        public UC_UIT(ITestOutputHelper output) {
+        public UC_UIT(ITestOutputHelper output, string? direccionWeb = null) {
+
+            _direccionWeb = direccionWeb;
 
             //it initializes where the errors will be shown
             _output = output;
@@ -64,16 +67,20 @@ namespace AppForSEII.UIT.Shared
         protected void Perform_login(string email, string password) {
             _driver.Navigate()
                     .GoToUrl(_URI + "Account/Login");
-            // _driver.FindElement(By.Id("Input_Email"))
-            //     .SendKeys("elena.navarro@uclm.es");
-            _driver.FindElement(By.Name("Input.Email"))
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(30));
+            wait.Until(d => d.FindElement(By.Id("Input.Email")).Displayed);
+
+            _driver.FindElement(By.Id("Input.Email"))
                 .SendKeys(email);
 
-            _driver.FindElement(By.Name("Input.Password"))
+            _driver.FindElement(By.Id("Input.Password"))
                 .SendKeys(password);
 
-            _driver.FindElement(By.XPath("/html/body/div[1]/main/article/div/div[1]/section/form/div[4]/button"))
+            _driver.FindElement(By.CssSelector("form button[type='submit'].btn-primary"))
                 .Click();
+
+            wait.Until(d => d.FindElements(
+                By.CssSelector("form[action$='Account/Logout']")).Count > 0);
         }
 
 
