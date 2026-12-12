@@ -240,8 +240,10 @@ private async Task CrearReserva()
         if (ex.StatusCode == 400 &&
             ex.Response.Contains("Alguna de las impresoras seleccionadas ya no existe."))
         {
-            error = "Alguna impresora seleccionada ya no está disponible. "
-                + "Pulsa Modificar selección para revisar las impresoras.";
+            Estado.AvisoSeleccion =
+                "Alguna impresora seleccionada ya no está disponible. Revisa la selección.";
+
+            Navigation.NavigateTo("/reservas/seleccionar");
         }
         else
         {

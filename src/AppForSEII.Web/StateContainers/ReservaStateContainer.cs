@@ -7,6 +7,9 @@ public class ReservaStateContainer
 {
     public ReservaCreateDTO Reserva { get; private set; } = new();
 
+    public string? AvisoSeleccion { get; set; }
+    
+
     public List<ImpresoraForReservaDTO> ImpresorasSeleccionadas { get; private set; }
         = new();
 
@@ -93,6 +96,7 @@ public void LimpiarReserva()
     Reserva = new();
     DatosCliente = new();
     ImpresorasSeleccionadas.Clear();
+    AvisoSeleccion = null;
 }
 
 
