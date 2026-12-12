@@ -622,4 +622,50 @@ public async Task ConSubtotalFueraDeLimites_DevuelveBadRequestYNoGuarda(
         await contextoComprobacion.LineasReserva.AnyAsync());
 }
 
+[Fact]
+public async Task ConTotalSuperiorAlMaximo_DevuelveBadRequestYNoGuarda()
+{
+    // Arrange
+    var cliente = new Cliente(
+        "cliente-test", "Ana", "García",
+        "ana@example.com", "Calle de prueba 1");
+
+    // Cada subtotal es válido, pero juntos superan el máximo en un céntimo.
+    var filamento = new Impresora3D(
+        1, "Impresora Filamento", "Modelo F1",
+        TipoImpresora.Filamento, "Impresora para pruebas",
+        0m, 50000000m);
+    var resina = new Impresora3D(
+        2, "Impresora Resina", "Modelo R1",
+        TipoImpresora.Resina, "Impresora para pruebas",
+        0m, 50000000m);
+
+    _context.Clientes.Add(cliente);
+    _context.Impresoras3D.AddRange(filamento, resina);
+    await _context.SaveChangesAsync();
+
+    var lineas = new List<LineaReservaCreateDTO>();
+    lineas.Add(new LineaReservaCreateDTO(1, TiempoReserva.UnaHora));
+    lineas.Add(new LineaReservaCreateDTO(2, TiempoReserva.UnaHora));
+
+    var solicitud = new ReservaCreateDTO(
+        cliente.Id, "Ana", "García", "Calle de prueba 1",
+        MetodoPago.TarjetaCredito, lineas);
+
+    using var contexto = CreateContext();
+    var logger = new Mock<ILogger<ReservasController>>();
+    var controller = new ReservasController(contexto, logger.Object);
+
+    // Act
+    var respuesta = await controller.CreateReserva(solicitud);
+
+    // Assert
+    var badRequest = Assert.IsType<BadRequestObjectResult>(respuesta);
+    Assert.Equal(400, badRequest.StatusCode);
+    Assert.Equal("El total supera el importe permitido.", badRequest.Value);
+
+    using var contextoComprobacion = CreateContext();
+    Assert.False(await contextoComprobacion.ReservasImpresoras.AnyAsync());
+    Assert.False(await contextoComprobacion.LineasReserva.AnyAsync());
+}
 }

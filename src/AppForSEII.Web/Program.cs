@@ -6,7 +6,7 @@ using AppForSEII.Web.Components;
 using AppForSEII.Web.Components.Account;
 using AppForSEII.Web.Data;
 using AppForSEII.Web.API;
-
+using AppForSEII.Web.StateContainers;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -76,7 +76,10 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIClient_URL") as string;
 
 //the environment variable URI2API is defined in appsettings.json
-builder.Services.AddScoped<AppForSEIIAPIClient>(sp =>new AppForSEIIAPIClient(URI2API, new HttpClient()));
+builder.Services.AddScoped<IAppForSEIIAPIClient>(sp =>
+    new AppForSEIIAPIClient(URI2API, new HttpClient()));
+
+builder.Services.AddScoped<ReservaStateContainer>();
 
 var app = builder.Build();
 
