@@ -77,7 +77,11 @@ string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIC
 
 //the environment variable URI2API is defined in appsettings.json
 builder.Services.AddScoped<IAppForSEIIAPIClient>(sp =>
-    new AppForSEIIAPIClient(URI2API, new HttpClient()));
+    new AppForSEIIAPIClient(URI2API, new HttpClient())
+    {
+        // Conservar el mensaje de los errores para poder mostrarlos o tratarlos.
+        ReadResponseAsString = true
+    });
 
 builder.Services.AddScoped<ReservaStateContainer>();
 
